@@ -1,209 +1,128 @@
 import React, { useState, useEffect, useContext } from "react";
 import axios from "axios";
-import {
-  Search,
-  Star,
-  TrendingUp,
-  DollarSign,
-  Bell,
-  EuroIcon,
-} from "lucide-react";
+import Navbar from "./components/Navbar";
+import MarketTable from "./components/MarketTable";
+import AlertSidebar from "./components/AlertSidebar"; // This will contain Converter & Alerts
 import { AppContext } from "./context/AppContext";
-import { LineChart, Line, ResponsiveContainer } from "recharts";
-import "./index.css";
-
-const API_BASE = "https://api.coingecko.com/api/v3";
+import { Search } from "lucide-react";
+import Searchbar from "./components/Searchbar";
+import QuickConverter from "./components/QuickConverter";
 
 export default function App() {
   const [coins, setCoins] = useState([]);
   const [search, setSearch] = useState("");
-  const [amount, setAmount] = useState(1);
-  const { watchlist, toggleWatchlist, darkMode, setDarkMode } =
-    useContext(AppContext);
+  const [loading, setLoading] = useState(true);
+  const { user } = useContext(AppContext);
 
-  // 1. Fetch Live Market Data
   useEffect(() => {
     const fetchCoins = async () => {
       try {
-        const res = await axios.get(`${API_BASE}/coins/markets`, {
-          params: {
-            vs_currency: "eur",
-            order: "market_cap_desc",
-            per_page: 50,
-            sparkline: true,
-          },
-        });
+        const res = await axios.get(
+          "https://api.coingecko.com/api/v3/coins/markets",
+          {
+            params: {
+              vs_currency: "eur",
+              order: "market_cap_desc",
+              per_page: 50,
+              sparkline: true,
+              price_change_percentage: "24h",
+            },
+          }
+        );
         setCoins(res.data);
+        setLoading(false);
       } catch (err) {
-        console.error("Error fetching data", err);
+        setLoading(false);
       }
     };
     fetchCoins();
-    const interval = setInterval(fetchCoins, 60000); // Refresh every minute
+    const interval = setInterval(fetchCoins, 60000);
     return () => clearInterval(interval);
   }, []);
 
-  // 7. Live Search and Filter
   const filteredCoins = coins.filter(
     (coin) =>
       coin.name.toLowerCase().includes(search.toLowerCase()) ||
       coin.symbol.toLowerCase().includes(search.toLowerCase())
   );
 
+  if (loading)
+    return (
+      <div className="min-h-screen bg-gray-900 flex items-center justify-center text-white">
+        Loading...
+      </div>
+    );
+
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white transition-colors duration-300">
-      <div className="max-w-7xl mx-auto p-6">
-        {/* HEADER & TOGGLE (Feature 5) */}
-        <header className="flex justify-between items-center mb-8">
-          <div className="flex items-center gap-2 text-2xl font-bold text-blue-600 dark:text-blue-400">
-            <TrendingUp size={32} /> <span>CryptoDashboard</span>
-          </div>
-          <button
-            onClick={() => setDarkMode(!darkMode)}
-            className="p-2 bg-gray-200 dark:bg-gray-800 rounded-full shadow-md"
-          >
-            {darkMode ? "☀️" : "🌙"}
-          </button>
-        </header>
+    <div className="min-h-screen bg-gray-50  dark:bg-[#0f172a]  text-white p-4 md:p-8">
+      <div className="max-w-7xl mx-auto">
+        {/* Header with Theme Toggle & Login */}
+        <Navbar />
 
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* LEFT SIDE: MARKET TABLE (Features 1, 2, 3, 7) */}
-          <div className="lg:col-span-3">
-            <div className="relative mb-6">
-              <Search
-                className="absolute left-3 top-3 text-gray-400"
-                size={20}
-              />
-              <input
-                type="text"
-                placeholder="Search by name or symbol..."
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-blue-500 outline-none"
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
+        {/* Professional Search Bar (Feature #1) */}
+        <div className="relative mb-8 max-w-2xl">
+          <Searchbar/>
+          {/* <Search className="absolute left-4 top-3.5 text-gray-500" size={20} />
+          <input
+            type="text"
+            placeholder="Search by name or symbol..."
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full bg-[#1e293b] border-none rounded-xl py-3.5 pl-12 pr-4 outline-none focus:ring-2 ring-blue-500 text-sm"
+          /> */}
+        </div>
 
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-gray-50 dark:bg-gray-700/50 text-gray-500 uppercase text-xs font-semibold">
-                  <tr>
-                    <th className="p-4">Coin</th>
-                    <th className="p-4">Price</th>
-                    <th className="p-4">24h Change</th>
-                    <th className="p-4">7d Trend</th>
-                    <th className="p-4 text-center">Watch</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                  {filteredCoins.map((coin) => (
-                    <tr
-                      key={coin.id}
-                      className="hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors"
-                    >
-                      <td className="p-4 flex items-center gap-3">
-                        <img
-                          src={coin.image}
-                          className="w-8 h-8 rounded-full"
-                          alt=""
-                        />
-                        <div>
-                          <div className="font-bold">{coin.name}</div>
-                          <div className="text-xs text-gray-400 uppercase">
-                            {coin.symbol}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-4 font-semibold">
-                        ${coin.current_price.toLocaleString()}
-                      </td>
-                      <td
-                        className={`p-4 font-medium €{
-                          coin.price_change_percentage_24h > 0
-                            ? "text-green-500"
-                            : "text-red-500"
-                        }`}
-                      >
-                        {coin.price_change_percentage_24h?.toFixed(2)}%
-                      </td>
-                      <td className="p-4 w-32 h-16">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <LineChart
-                            data={coin.sparkline_in_7d.price.map((p) => ({
-                              p,
-                            }))}
-                          >
-                            <Line
-                              type="monotone"
-                              dataKey="p"
-                              stroke={
-                                coin.price_change_percentage_24h > 0
-                                  ? "#10b981"
-                                  : "#ef4444"
-                              }
-                              strokeWidth={2}
-                              dot={false}
-                            />
-                          </LineChart>
-                        </ResponsiveContainer>
-                      </td>
-                      <td className="p-4 text-center">
-                        <button onClick={() => toggleWatchlist(coin.id)}>
-                          <Star
-                            size={20}
-                            className={
-                              watchlist.includes(coin.id)
-                                ? "fill-amber-400 text-amber-400"
-                                : "text-gray-300"
-                            }
-                          />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+        <div className="grid grid-cols-12 gap-8">
+          {/* Market Table (Feature #2, #3, #5) */}
+          <div className="col-span-12 lg:col-span-8 xl:col-span-9 dark:bg-[#1e293b]/50 rounded-2xl border dark:border-gray-800 overflow-hidden">
+            <MarketTable coins={filteredCoins} />
           </div>
 
-          {/* RIGHT SIDE: TOOLS (Features 4 & 6) */}
-          <div className="space-y-6">
-            {/* Feature 4: Converter */}
-            <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
-              <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <EuroIcon size={20} /> Converter
-              </h2>
+          {/* Sidebar: Converter & Price Alert (Feature #4, #6) */}
+          <div className="col-span-12 lg:col-span-4 xl:col-span-3 space-y-6">
+            <AlertSidebar/>
+
+            <QuickConverter/>
+            {/* <div className="bg-[#1e293b] p-6 rounded-2xl border border-gray-800 shadow-xl">
+              <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
+                <span className="text-blue-500">$</span> Converter
+              </h3>
               <input
                 type="number"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="w-full p-3 mb-3 rounded-lg bg-gray-50 dark:bg-gray-700 border-none outline-none"
-                placeholder="Amount in BTC"
+                defaultValue={10}
+                className="w-full bg-[#0f172a] p-3 rounded-lg outline-none mb-4"
               />
-              <div className="text-sm text-gray-500">Result:</div>
-              <div className="text-2xl font-bold text-blue-500">
-                €{(amount * (coins[0]?.current_price || 0)).toLocaleString()}{" "}
-                EUR
+              <p className="text-xs text-gray-400 mb-1">Result:</p>
+              <p className="text-2xl font-bold text-blue-500">$655,850 USD</p>
+            </div> */}
+
+            {/* Price Alert Box */}
+            {/* <div className="bg-[#1e293b] p-6 rounded-2xl border border-gray-800 shadow-xl">
+              <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
+                <span className="text-blue-500 font-normal">🔔</span> Price
+                Alert
+              </h3>
+              <div className="space-y-4">
+                <input
+                  placeholder="btc"
+                  className="w-full bg-[#0f172a] p-3 rounded-lg outline-none text-sm"
+                />
+                <input
+                  placeholder="45"
+                  className="w-full bg-[#0f172a] p-3 rounded-lg outline-none text-sm"
+                />
+                <button className="w-full bg-blue-600 hover:bg-blue-700 py-3 rounded-xl font-bold transition-all">
+                  Set Alert
+                </button>
               </div>
-            </div>
+            </div> */}
 
-            {/* Feature 6: Price Alert */}
-            <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
-              <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <Bell size={20} /> Price Alert
-              </h2>
-              <input
-                type="text"
-                placeholder="Coin Symbol (e.g. BTC)"
-                className="w-full p-3 mb-3 rounded-lg bg-gray-50 dark:bg-gray-700 border-none outline-none"
-              />
-              <input
-                type="number"
-                placeholder="Target Price"
-                className="w-full p-3 mb-4 rounded-lg bg-gray-50 dark:bg-gray-700 border-none outline-none"
-              />
-              <button className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all">
-                Set Alert
-              </button>
-            </div>
+            {/* User Session Info */}
+            {/* {user && (
+              <div className="p-4 bg-gray-100 dark:bg-gray-800 border border-gray-800 rounded-xl text-[10px] text-gray-500 italic">
+                Session: {user.role} | Last login:{" "}
+                {new Date(user.last_login).toLocaleDateString()}
+              </div>
+            )} */}
           </div>
         </div>
       </div>
